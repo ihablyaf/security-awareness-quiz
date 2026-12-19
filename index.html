@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Sense - Awareness Quiz</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0b1220; color: #eaf1ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at top, #1b3656, #0b1220 55%); }
+    .shell { width: min(720px, 92%); margin: 0 auto; padding: 48px 0; }
+    .eyebrow { color: #79e2cc; font-size: .8rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { font-size: clamp(2.2rem, 7vw, 3.8rem); line-height: 1.05; margin: .4rem 0; }
+    .intro, footer { color: #b7c8df; line-height: 1.6; }
+    .card { background: #14233a; border: 1px solid #304967; border-radius: 20px; padding: clamp(20px, 5vw, 36px); margin: 28px 0; box-shadow: 0 16px 45px #0004; }
+    .meta { display: flex; justify-content: space-between; gap: 1rem; color: #a9c2dc; font-size: .9rem; }
+    .track { height: 7px; background: #263b56; border-radius: 99px; margin: 16px 0 26px; overflow: hidden; }
+    .track span { display: block; height: 100%; width: 0; background: #79e2cc; transition: width .2s; }
+    h2 { line-height: 1.3; font-size: clamp(1.35rem, 4vw, 1.8rem); }
+    .answers { display: grid; gap: 10px; }
+    button { font: inherit; cursor: pointer; border-radius: 12px; }
+    .choice { text-align: left; padding: 15px 17px; color: #eaf1ff; background: #1c304b; border: 1px solid #42607e; }
+    .choice:hover:not(:disabled), .choice:focus-visible { border-color: #79e2cc; background: #284460; }
+    button:focus-visible { outline: 3px solid #ffe28a; outline-offset: 3px; }
+    .choice:disabled { cursor: default; opacity: .8; }
+    .choice.correct { border-color: #79e2cc; background: #174c4a; }
+    .choice.incorrect { border-color: #ff9c9c; background: #5a303b; }
+    .feedback { min-height: 1.5em; line-height: 1.6; color: #d9e8f5; }
+    .primary { color: #09201e; background: #79e2cc; border: 0; padding: 13px 20px; font-weight: 700; }
+    [hidden] { display: none !important; }
+    footer { font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><p class="eyebrow">Practice, not panic</p><h1>Security Sense</h1><p class="intro">Eight everyday scenarios. Choose the safest response and learn why it helps.</p></header>
+    <section class="card" id="quiz" aria-labelledby="question">
+      <div class="meta"><span id="progress"></span><span id="score"></span></div>
+      <div class="track" aria-hidden="true"><span id="bar"></span></div>
+      <h2 id="question"></h2>
+      <div class="answers" id="answers"></div>
+      <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      <button class="primary" id="next" type="button" hidden>Next question</button>
+    </section>
+    <section class="card" id="result" aria-labelledby="result-title" hidden>
+      <p class="eyebrow">Quiz complete</p><h2 id="result-title" tabindex="-1"></h2><p id="summary" class="intro"></p><button class="primary" id="retry" type="button">Try again</button>
+    </section>
+    <noscript><p>This quiz needs JavaScript enabled.</p></noscript>
+    <footer>Runs entirely in your browser. No answers are sent or stored.</footer>
+  </main>
+  <script>
+    const questions = [
+      { q: "A message says your account is locked and urges you to sign in through its link. What should you do?", choices: ["Use the link immediately", "Open the service independently using a known address or app", "Reply with your password"], answer: 1, why: "An unexpected link may be deceptive. Check the account through a trusted route instead." },
+      { q: "Which password habit is strongest?", choices: ["Reuse one complex password everywhere", "Use unique, long passwords and a password manager", "Share passwords with a colleague for backup"], answer: 1, why: "Unique passwords limit the impact of a breach; a password manager helps you use them." },
+      { q: "Someone claiming to be support asks for a one-time sign-in code. What should you do?", choices: ["Give it to them if they sound convincing", "Post it in a chat to verify it", "Keep it private and contact support through a known channel"], answer: 2, why: "A one-time code can authorize access. Legitimate support should not need you to disclose it." },
+      { q: "Your device offers a security update. What is the best response?", choices: ["Install it promptly from the official update mechanism", "Ignore it permanently", "Download an update from a random pop-up"], answer: 0, why: "Official updates fix known issues. Verify unexpected prompts through device settings." },
+      { q: "You are using public Wi-Fi. Which habit reduces risk?", choices: ["Ignore certificate warnings", "Use HTTPS and avoid sensitive work on shared or untrusted devices", "Disable device updates"], answer: 1, why: "HTTPS protects traffic in transit, but it cannot make an untrusted device safe." },
+      { q: "Your phone is lost. What should you do first?", choices: ["Wait indefinitely", "Use a verified account to locate or lock it and report the loss", "Send your passcode to anyone who offers help"], answer: 1, why: "Locking the device and reporting it quickly can limit unauthorized access." },
+      { q: "A familiar contact sends an unexpected attachment with an urgent request. What should you do?", choices: ["Open it immediately", "Verify the request through a separate trusted channel", "Forward it to everyone"], answer: 1, why: "Accounts can be compromised. Confirm unusual requests before opening files." },
+      { q: "Which backup approach is more resilient?", choices: ["Keep the only copy on the same device", "Keep tested backups, including an isolated copy", "Never check whether backups work"], answer: 1, why: "Separate, tested backups help recovery from device loss, mistakes, or ransomware." }
+    ];
+    const byId = id => document.getElementById(id);
+    let current = 0;
+    let score = 0;
+    let locked = false;
+    function showQuestion() {
+      const item = questions[current];
+      locked = false;
+      byId("progress").textContent = "Question " + (current + 1) + " of " + questions.length;
+      byId("score").textContent = "Score " + score + "/" + questions.length;
+      byId("bar").style.width = (current / questions.length * 100) + "%";
+      byId("question").textContent = item.q;
+      byId("feedback").textContent = "";
+      byId("next").hidden = true;
+      byId("answers").replaceChildren();
+      item.choices.forEach((choice, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "choice";
+        button.textContent = choice;
+        button.addEventListener("click", () => selectAnswer(index));
+        byId("answers").append(button);
+      });
+    }
+    function selectAnswer(index) {
+      if (locked) return;
+      locked = true;
+      const item = questions[current];
+      const correct = index === item.answer;
+      if (correct) score++;
+      byId("answers").querySelectorAll("button").forEach((button, i) => {
+        button.disabled = true;
+        if (i === item.answer) button.classList.add("correct");
+        if (i === index && !correct) button.classList.add("incorrect");
+      });
+      byId("feedback").textContent = (correct ? "Correct. " : "Not quite. Best response: " + item.choices[item.answer] + ". ") + item.why;
+      byId("score").textContent = "Score " + score + "/" + questions.length;
+      byId("bar").style.width = ((current + 1) / questions.length * 100) + "%";
+      byId("next").textContent = current === questions.length - 1 ? "See results" : "Next question";
+      byId("next").hidden = false;
+      byId("next").focus();
+    }
+    byId("next").addEventListener("click", () => {
+      current++;
+      if (current < questions.length) {
+        showQuestion();
+        byId("question").tabIndex = -1;
+        byId("question").focus();
+      } else {
+        byId("quiz").hidden = true;
+        byId("result").hidden = false;
+        byId("result-title").textContent = score + " out of " + questions.length + " correct";
+        byId("summary").textContent = "Review the explanations and try again to reinforce these habits.";
+        byId("result-title").focus();
+      }
+    });
+    byId("retry").addEventListener("click", () => {
+      current = 0;
+      score = 0;
+      byId("result").hidden = true;
+      byId("quiz").hidden = false;
+      showQuestion();
+      byId("question").tabIndex = -1;
+      byId("question").focus();
+    });
+    showQuestion();
+  </script>
+</body>
+</html>
